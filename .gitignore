@@ -1,0 +1,15 @@
+# Runtime artefacts (created automatically)
+/data/
+/output/
+/logs/
+*.sqlite3
+
+# Local overrides and secrets — never commit
+/config/settings.local.yml
+.env
+
+# Bundler / tooling
+/.bundle/
+/vendor/bundle/
+/coverage/
+.rspec_status

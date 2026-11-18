@@ -1,0 +1,79 @@
+# Main configuration of web_data_collector.
+#
+# Local overrides (not committed) can be placed in config/settings.local.yml —
+# it is deep-merged over this file. Environment variables override both:
+#   WDC_SOURCE_URL, WDC_MAX_PAGES, WDC_DATABASE_PATH, WDC_LOG_LEVEL
+
+application:
+  name: web_data_collector
+  log_level: info            # debug | info | warn | error | fatal
+  log_file: "logs/app.log"
+  log_to_stdout: true
+
+source:
+  # Books to Scrape — a public sandbox site made for scraping practice.
+  url: "https://books.toscrape.com/catalogue/page-1.html"
+  timeout: 15                # seconds (open + read)
+  retries: 2                 # extra attempts on timeouts / 5xx / 429
+  max_pages: 3               # how many pages to follow via the "next" link
+  delay: 1.0                 # pause between page requests, seconds
+  respect_robots: true       # obey robots.txt
+  user_agent: "WebDataCollector/1.0 (educational lab project)"
+
+parser:
+  item_selector: "article.product_pod"     # one element = one Item
+  next_page_selector: "li.next a"          # pagination link (optional)
+  fields:
+    - name: title
+      selector: "h3 a"
+      attribute: title                     # full title is in the title="" attribute
+      required: true
+    - name: url
+      selector: "h3 a"
+      attribute: href
+      transform: absolute_url
+      required: true
+    - name: price
+      selector: ".price_color"
+      transform: price                     # "£51.77" -> 51.77
+    - name: rating
+      selector: "p.star-rating"
+      attribute: class
+      transform: star_rating               # "star-rating Three" -> 3
+    - name: availability
+      selector: ".availability"
+      transform: squish
+    - name: image_url
+      selector: ".image_container img"
+      attribute: src
+      transform: absolute_url
+    - name: category
+      selector: ".page-header h1"
+      scope: page                          # taken once from the page, not from the item
+      transform: squish
+
+processing:
+  unique_by: url             # remove duplicates inside one run
+  filters:                   # all conditions must hold (AND)
+    - { field: price, op: gt, value: 0 }
+    - { field: title, op: present }
+  sort_by: price
+  sort_order: asc
+  limit: null                # max number of items to keep (null = all)
+
+database:
+  adapter: sqlite
+  path: "data/items.sqlite3"
+  table: items
+  unique_by: url             # UNIQUE column: re-runs update rows instead of duplicating
+
+output:
+  directory: "output"
+  file_name: "items"
+  formats: [json, csv]       # json | csv | yaml
+
+images:
+  enabled: false             # download cover images in parallel threads
+  field: image_url
+  directory: "output/images"
+  threads: 4
